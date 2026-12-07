@@ -2,3 +2,5 @@ config.js
 .vscode
 vendor
 scores.json
+live_data/*
+!live_data/.htaccess
