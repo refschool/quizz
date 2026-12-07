@@ -37,7 +37,7 @@
         async function refresh() {
             let state
             try {
-                state = await api('admin_state', null, '&view=projection')
+                state = await api('admin_state')
                 document.querySelector('#error').textContent = ''
             } catch (err) {
                 document.querySelector('#error').textContent = err.message

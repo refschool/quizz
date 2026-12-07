@@ -141,8 +141,8 @@ match ($action) {
     'admin_state' => (function () use ($sid) {
         requireAdmin($sid);
         session_write_close();
-        // l'écran projeté ne voit la répartition qu'après révélation, pour ne pas influencer les votes
-        $projection = ($_GET['view'] ?? '') === 'projection';
+        // masqué par défaut : seul admin.php demande la répartition avant révélation, pour ne pas influencer les votes
+        $projection = ($_GET['view'] ?? '') !== 'admin';
         reply(200, withLive($sid, function (array &$live) use ($projection) {
             $q = currentQuestion($live);
             $votes = $live['votes'][$live['current']] ?? [];

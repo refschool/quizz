@@ -71,7 +71,7 @@
         async function refresh() {
             let state
             try {
-                state = await api('admin_state')
+                state = await api('admin_state', null, '&view=admin')
                 document.querySelector('#error').textContent = ''
             } catch (err) {
                 document.querySelector('#error').textContent = err.message
