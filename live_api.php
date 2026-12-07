@@ -1,7 +1,7 @@
 <?php
 /** API du quiz live : session créée par le formateur, rejointe par QR code, stockée dans live_data/<id>.json */
 
-session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax']);
+require __DIR__ . '/auth.php';
 header('Content-Type: application/json');
 
 const QCM_API = 'https://qcm.jedeploiemonappli.com/api.php';
@@ -74,9 +74,9 @@ function withLive(string $sid, callable $fn): ?array
     return $result;
 }
 
-function requireAdmin(string $sid): void
+function requireAdmin(): void
 {
-    if (empty($_SESSION['admin'][$sid])) {
+    if (!isAdmin()) {
         reply(403, ['error' => 'Réservé au formateur']);
     }
 }
@@ -112,6 +112,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 match ($action) {
     'create' => (function () use ($in) {
+        requireAdmin();
+        session_write_close();
         $hash = (string) ($in['hash'] ?? '');
         if (!preg_match('/^[a-f0-9]{64}$/', $hash)) {
             reply(400, ['error' => 'Hash de questionnaire invalide']);
@@ -134,12 +136,11 @@ match ($action) {
             'votes' => [],
         ];
         file_put_contents(sessionFile($sid), json_encode($live, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
-        $_SESSION['admin'][$sid] = true;
         reply(201, ['s' => $sid]);
     })(),
 
     'admin_state' => (function () use ($sid) {
-        requireAdmin($sid);
+        requireAdmin();
         session_write_close();
         // masqué par défaut : seul admin.php demande la répartition avant révélation, pour ne pas influencer les votes
         $projection = ($_GET['view'] ?? '') !== 'admin';
@@ -176,7 +177,7 @@ match ($action) {
     })(),
 
     'goto' => (function () use ($sid, $in) {
-        requireAdmin($sid);
+        requireAdmin();
         session_write_close();
         $index = $in['index'] ?? null;
         withLive($sid, function (array &$live) use ($index) {
@@ -192,7 +193,7 @@ match ($action) {
     })(),
 
     'reveal' => (function () use ($sid) {
-        requireAdmin($sid);
+        requireAdmin();
         session_write_close();
         withLive($sid, function (array &$live) {
             requireRunning($live);
@@ -205,7 +206,7 @@ match ($action) {
     })(),
 
     'stop' => (function () use ($sid) {
-        requireAdmin($sid);
+        requireAdmin();
         session_write_close();
         withLive($sid, function (array &$live) {
             $live['ended'] = true;

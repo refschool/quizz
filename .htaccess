@@ -1,0 +1,4 @@
+# fichiers cachés (.env, .git) jamais servis
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>

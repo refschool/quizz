@@ -1,3 +1,23 @@
+<?php
+require __DIR__ . '/auth.php';
+
+$error = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['logout'])) {
+        logout();
+    } elseif (!login((string) ($_POST['user'] ?? ''), (string) ($_POST['password'] ?? ''))) {
+        $error = adminCredentials() === null
+            ? 'Identifiants admin absents du fichier .env'
+            : 'Identifiant ou mot de passe incorrect';
+    }
+    if ($error === null) {
+        // redirection après POST : un rechargement ne renvoie pas le formulaire
+        header('Location: ' . $_SERVER['REQUEST_URI']);
+        exit;
+    }
+}
+session_write_close();
+?>
 <!DOCTYPE html>
 <html lang="fr">
 
@@ -12,7 +32,26 @@
 </head>
 
 <body>
+<?php if (!isAdmin()): ?>
+    <div class="container py-4" style="max-width: 400px">
+        <h1 class="fs-3">Connexion formateur</h1>
+        <form method="post">
+            <input class="form-control mb-2" name="user" placeholder="Identifiant" autocomplete="username" required autofocus>
+            <input class="form-control mb-2" name="password" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+            <button class="btn btn-primary w-100">Se connecter</button>
+        </form>
+        <?php if ($error !== null): ?>
+            <p class="text-danger mt-3"><?= htmlspecialchars($error) ?></p>
+        <?php endif ?>
+    </div>
+</body>
+
+</html>
+<?php exit; endif ?>
     <div class="container py-4">
+        <form method="post" class="text-end">
+            <button class="btn btn-link btn-sm" name="logout" value="1">Se déconnecter</button>
+        </form>
         <div id="setup">
             <h1>Quizz live : pilotage</h1>
             <p>La première question est lancée dès le démarrage.</p>
