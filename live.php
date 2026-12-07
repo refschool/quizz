@@ -106,6 +106,8 @@
                 const label = document.createElement('div')
                 label.className = 'bar-label'
                 label.textContent = a.texte
+                row.append(label)
+                if (a.count === null) return row
                 const track = document.createElement('div')
                 track.className = 'bar-track'
                 const fill = document.createElement('div')
@@ -115,7 +117,7 @@
                 count.className = 'bar-count'
                 count.textContent = a.count
                 track.append(fill, count)
-                row.append(label, track)
+                row.append(track)
                 return row
             }))
         }

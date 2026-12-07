@@ -148,7 +148,8 @@ match ($action) {
                     'answers' => array_map(fn($a) => [
                         'id' => $a['id'],
                         'texte' => $a['texte'],
-                        'count' => $counts[$a['id']] ?? 0,
+                        // répartition cachée jusqu'à la révélation pour ne pas influencer les votes
+                        'count' => $live['revealed'] ? $counts[$a['id']] ?? 0 : null,
                         'correct' => $live['revealed'] ? $a['correct'] : null,
                     ], $q['answers']),
                 ],
