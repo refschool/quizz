@@ -81,6 +81,13 @@ function requireAdmin(string $sid): void
     }
 }
 
+function requireRunning(array $live): void
+{
+    if ($live['ended'] ?? false) {
+        reply(409, ['error' => 'Le quiz est terminé']);
+    }
+}
+
 function currentQuestion(array $live): ?array
 {
     return $live['questions'][$live['current']] ?? null;
@@ -119,8 +126,10 @@ match ($action) {
             'hash' => $hash,
             'created' => date('c'),
             'questions' => $questions,
-            'current' => -1,
+            'current' => 0,
+            'asked' => [0],
             'revealed' => false,
+            'ended' => false,
             'participants' => [],
             'votes' => [],
         ];
@@ -132,25 +141,34 @@ match ($action) {
     'admin_state' => (function () use ($sid) {
         requireAdmin($sid);
         session_write_close();
-        reply(200, withLive($sid, function (array &$live) {
+        // l'écran projeté ne voit la répartition qu'après révélation, pour ne pas influencer les votes
+        $projection = ($_GET['view'] ?? '') === 'projection';
+        reply(200, withLive($sid, function (array &$live) use ($projection) {
             $q = currentQuestion($live);
             $votes = $live['votes'][$live['current']] ?? [];
             $counts = array_count_values(array_merge([], ...array_values($votes)));
+            $hidden = $projection && !$live['revealed'];
+            $asked = $live['asked'] ?? [];
             return [
                 'participants' => count($live['participants']),
                 'current' => $live['current'],
                 'total' => count($live['questions']),
                 'revealed' => $live['revealed'],
+                'ended' => $live['ended'] ?? false,
                 'voters' => count($votes),
+                'questions' => $projection ? null : array_map(fn($i, $item) => [
+                    'question' => $item['question'],
+                    'asked' => in_array($i, $asked, true),
+                    'voters' => count($live['votes'][$i] ?? []),
+                ], array_keys($live['questions']), $live['questions']),
                 'question' => $q === null ? null : [
                     'question' => $q['question'],
                     'type' => $q['type'],
                     'answers' => array_map(fn($a) => [
                         'id' => $a['id'],
                         'texte' => $a['texte'],
-                        // répartition cachée jusqu'à la révélation pour ne pas influencer les votes
-                        'count' => $live['revealed'] ? $counts[$a['id']] ?? 0 : null,
-                        'correct' => $live['revealed'] ? $a['correct'] : null,
+                        'count' => $hidden ? null : $counts[$a['id']] ?? 0,
+                        'correct' => $hidden ? null : $a['correct'],
                     ], $q['answers']),
                 ],
             ];
@@ -162,11 +180,13 @@ match ($action) {
         session_write_close();
         $index = $in['index'] ?? null;
         withLive($sid, function (array &$live) use ($index) {
+            requireRunning($live);
             if (!is_int($index) || $index < 0 || $index >= count($live['questions'])) {
                 reply(400, ['error' => 'Question inexistante']);
             }
             $live['current'] = $index;
             $live['revealed'] = false;
+            $live['asked'] = array_values(array_unique([...$live['asked'] ?? [], $index]));
         });
         reply(200);
     })(),
@@ -175,10 +195,20 @@ match ($action) {
         requireAdmin($sid);
         session_write_close();
         withLive($sid, function (array &$live) {
+            requireRunning($live);
             if ($live['current'] < 0) {
                 reply(409, ['error' => 'Aucune question en cours']);
             }
             $live['revealed'] = true;
+        });
+        reply(200);
+    })(),
+
+    'stop' => (function () use ($sid) {
+        requireAdmin($sid);
+        session_write_close();
+        withLive($sid, function (array &$live) {
+            $live['ended'] = true;
         });
         reply(200);
     })(),
@@ -194,6 +224,7 @@ match ($action) {
                 'current' => $live['current'],
                 'total' => count($live['questions']),
                 'revealed' => $live['revealed'],
+                'ended' => $live['ended'] ?? false,
                 'myVote' => $live['votes'][$live['current']][$pid] ?? null,
                 'question' => $q === null ? null : [
                     'question' => $q['question'],
@@ -216,6 +247,7 @@ match ($action) {
         }
         $answers = $in['answers'] ?? null;
         withLive($sid, function (array &$live) use ($pid, $in, $answers) {
+            requireRunning($live);
             $q = currentQuestion($live);
             if ($q === null || ($in['question'] ?? null) !== $live['current']) {
                 reply(409, ['error' => 'Cette question n\'est plus en cours']);

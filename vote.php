@@ -7,6 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="stylesheet" href="live.css">
+    <script src="live.js"></script>
     <title>Quizz live</title>
 </head>
 
@@ -27,14 +28,6 @@
         let state = null
         let renderedKey = null
 
-        async function api(action, body) {
-            const options = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
-            const response = await fetch(`live_api.php?action=${action}&s=${encodeURIComponent(sid)}`, options)
-            const data = await response.json().catch(() => ({}))
-            if (!response.ok) throw new Error(data.error ?? `Erreur ${response.status}`)
-            return data
-        }
-
         async function refresh() {
             try {
                 state = await api('state')
@@ -43,7 +36,7 @@
                 return
             }
             // ne redessine qu'au changement, sinon le polling effacerait la saisie en cours
-            const key = `${state.current}|${state.myVote !== null}|${state.revealed}`
+            const key = `${state.current}|${state.myVote !== null}|${state.revealed}|${state.ended}`
             if (key !== renderedKey) {
                 renderedKey = key
                 render()
@@ -55,6 +48,11 @@
             form.replaceChildren()
             voteBtn.hidden = true
             message.textContent = ''
+            if (state.ended) {
+                document.querySelector('#progress').textContent = ''
+                document.querySelector('#questionText').textContent = 'Quiz terminé, merci pour votre participation !'
+                return
+            }
             if (!q) {
                 document.querySelector('#progress').textContent = ''
                 document.querySelector('#questionText').textContent = 'En attente du formateur…'
